@@ -1,0 +1,49 @@
+---
+description: Validate German identifiers (Steuer-ID, USt-IdNr, IBAN, BIC, PLZ, phone, Personalausweisnummer, Steuernummer) with their real check digits instead of length/regex guesses
+globs:
+alwaysApply: false
+---
+
+# German data validation
+
+When German customer, invoice, HR or form data is written, imported,
+cleaned or reviewed, validate identifiers deterministically with the
+bundled tool — never by length or regex alone:
+
+```bash
+python3 skills/german-data-validation/scripts/german_data_validation.py check steuer-id 86095742719
+python3 skills/german-data-validation/scripts/german_data_validation.py check ust-id DE123456789
+python3 skills/german-data-validation/scripts/german_data_validation.py detect <value>
+python3 skills/german-data-validation/scripts/german_data_validation.py audit kunden.csv
+```
+
+Rules (GDV-01..GDV-08):
+
+- **Steuer-IdNr** (11 digits): first digit ≠ 0; exactly one digit
+  repeats among the first 10 (twice, or since 2016 three times, never
+  three in a row); digit 11 is an ISO 7064 MOD 11,10 check digit.
+- **USt-IdNr**: `DE` + 9 digits, first ≠ 0, MOD 11,10 check digit
+  over the first 8. `DE123456789` is a placeholder and fails.
+- **IBAN (DE)**: 22 chars, mod-97 = 1, BLZ 8 + account 10
+  (zero-padded — never strip the zeros).
+- **BIC**: `BBBB CC LL [BBB]` (ISO 9362).
+- **PLZ**: exactly 5 digits, leading zero is significant (`01067`);
+  store as text, never as a number.
+- **Phone**: trunk `0` nationally, `+49` internationally with the
+  `0` dropped. `+49 (0)30 …` is undialable. Mobiles `015x/016x/017x`.
+- **Personalausweisnummer**: 9 alphanumeric + ICAO 9303 check digit
+  (weights 7-3-1). Sensitive data — store only if needed.
+- **Steuernummer**: slashed Finanzamt format (`12/345/67890`) or
+  13-digit ELSTER form. Format recognition only; the check digit is
+  state-specific. It is **not** the IdNr and **not** a VAT ID.
+
+Hard rules:
+
+- Never repair a failing identifier by editing its check digit; the
+  error is in the source data.
+- A passing check means well-formed, not issued/registered.
+  USt-IdNr registration status comes from VIES/BZSt, IBAN existence
+  from the bank — say so instead of implying arithmetic answered it.
+- Unknown value shape? Run `detect` before assuming a type.
+- Importing a CSV with identifier columns? Run `audit` first and
+  fix rows by line number.
